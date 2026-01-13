@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Status de Sites em Tempo Real</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#0f172a; color:#e5e7eb; }
+    h1 { text-align:center; }
+    .grid { display:flex; flex-wrap:wrap; gap:12px; justify-content:center; }
+    .card { background:#111827; border:1px solid #1f2937; border-radius:8px; padding:12px; width:250px; text-align:center; }
+    .favicon { width:32px; height:32px; margin:0 auto 8px; }
+    .favicon img { width:100%; height:100%; border-radius:6px; }
+    .name { font-weight:bold; margin-bottom:6px; }
+    .status { font-weight:bold; padding:6px; border-radius:6px; }
+    .ok { background:#052e16; color:#16a34a; }
+    .fail { background:#2a0f0f; color:#dc2626; }
+    .warn { background:#2a150b; color:#f59e0b; }
+    .unstable { background:#312e81; color:#fbbf24; } /* amarelo para instável */
+    .last { font-size:0.85rem; color:#9ca3af; margin-top:6px; }
+  </style>
+</head>
+<body>
+  <h1>Verificador de Sites em Tempo Real</h1>
+  <div class="grid" id="grid"></div>
+
+  <script>
+    // Lista de sites com histórico de status
+    const sites = [
+      { name: 'Google', favicon: 'https://www.google.com/favicon.ico', url: 'https://www.google.com', history: [] },
+      { name: 'Reddit', favicon: 'https://www.reddit.com/favicon.ico', url: 'https://www.reddit.com', history: [] },
+      { name: 'X', favicon: 'https://www.x.com/favicon.ico', url: 'https://www.x.com', history: [] }
+    ];
+
+    const grid = document.getElementById('grid');
+
+    function render() {
+      grid.innerHTML = '';
+      sites.forEach((site, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="favicon"><img src="${site.favicon}" alt="favicon"></div>
+          <div class="name">${site.name}</div>
+          <div class="status warn" id="status-${idx}">Aguardando...</div>
+          <div class="last" id="last-${idx}">Ainda não verificado</div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function checkSite(idx) {
+      const site = sites[idx];
+      const statusEl = document.getElementById(`status-${idx}`);
+      const lastEl = document.getElementById(`last-${idx}`);
+
+      statusEl.className = 'status warn';
+      statusEl.textContent = 'Verificando...';
+
+      const testImg = new Image();
+      const bust = `${site.url}/favicon.ico?_=${Date.now()}`;
+
+      testImg.onload = () => {
+        updateStatus(site, 'Online', statusEl, lastEl);
+      };
+      testImg.onerror = () => {
+        updateStatus(site, 'Offline', statusEl, lastEl);
+      };
+
+      testImg.src = bust;
+    }
+
+    function updateStatus(site, state, statusEl, lastEl) {
+      // Adiciona ao histórico (máx 2 últimos)
+      site.history.push(state);
+      if (site.history.length > 2) site.history.shift();
+
+      // Verifica se as duas últimas foram Offline
+      if (site.history.length === 2 && site.history[0] === 'Offline' && site.history[1] === 'Offline') {
+        statusEl.className = 'status unstable';
+        statusEl.textContent = 'Instável';
+      } else if (state === 'Online') {
+        statusEl.className = 'status ok';
+        statusEl.textContent = 'Online';
+      } else {
+        statusEl.className = 'status fail';
+        statusEl.textContent = 'Offline';
+      }
+
+      lastEl.textContent = `Última verificação: ${new Date().toLocaleTimeString()}`;
+    }
+
+    function checkAll() {
+      sites.forEach((_, idx) => checkSite(idx));
+    }
+
+    // Inicializa interface
+    render();
+    checkAll();
+
+    // Atualiza automaticamente a cada 10 segundos
+    setInterval(checkAll, 10000);
+  </script>
+</body>
+</html>
